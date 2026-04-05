@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Data Kependudukan Desa</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+
+<style>
+:root{
+    --primary:#0a7c6b;
+    --primary-hover:#086b5c;
+}
+
+body{
+    font-family:'Poppins',sans-serif;
+    background:#f4f7f7;
+    margin:0;
+    padding:10px;
+}
+
+#main-content{
+    max-width:100%;
+    margin:auto;
+    background:white;
+    padding:15px;
+    border-radius:12px;
+}
+
+h3{
+    text-align:center;
+    color:var(--primary);
+    font-size:18px;
+}
+
+/* FORM */
+.form-item{
+    display:flex;
+    flex-direction:column;
+    margin-bottom:12px;
+}
+
+.form-item label{
+    font-size:13px;
+    margin-bottom:4px;
+}
+
+/* INPUT L P T */
+.input-lpt{
+    display:flex;
+    gap:5px;
+}
+
+.input-lpt input{
+    flex:1;
+}
+
+/* INPUT */
+input,select{
+    padding:10px;
+    border:1px solid #ccc;
+    border-radius:8px;
+    font-size:14px;
+}
+
+/* BUTTON */
+button{
+    background:var(--primary);
+    color:white;
+    padding:10px;
+    border:none;
+    border-radius:10px;
+    width:100%;
+    margin-top:10px;
+    font-size:14px;
+}
+
+button:hover{
+    background:var(--primary-hover);
+}
+
+/* FILTER */
+.filter-box{
+    margin-top:20px;
+}
+
+.filter-box select{
+    width:100%;
+    margin-bottom:8px;
+}
+
+/* TABLE SCROLL */
+.table-wrap{
+    overflow-x:auto;
+    margin-top:15px;
+}
+
+/* TABLE */
+table{
+    min-width:700px;
+    border-collapse:collapse;
+    font-size:12px;
+}
+
+th,td{
+    border:1px solid #ddd;
+    padding:6px;
+    text-align:center;
+}
+
+th{
+    background:var(--primary);
+    color:white;
+}
+
+/* MOBILE OPTIMIZE */
+@media(max-width:600px){
+    h3{
+        font-size:16px;
+    }
+
+    input,select{
+        font-size:13px;
+        padding:8px;
+    }
+
+    button{
+        font-size:13px;
+    }
+}
+</style>
+</head>
+
+<body>
+<div id="main-content"></div>
+
+<script>
+
+// ================= DATA =================
+const desaList=[
+"BOTOLINGGO","SUMBER CANTING","GAYAM","GAYAM LOR",
+"KLEKEAN","PENANG","LANAS","LUMUTAN"
+];
+
+const params=new URLSearchParams(window.location.search);
+let desa=decodeURIComponent(params.get("wilayah")||"BOTOLINGGO").toUpperCase();
+
+if(!desaList.includes(desa)) desa="BOTOLINGGO";
+
+const bulanList=["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
+const tahunList=[2026,2027,2028,2029,2030];
+
+const fields=[
+{key:"penduduk_awal",label:"Penduduk Awal"},
+{key:"lahir",label:"Lahir"},
+{key:"meninggal",label:"Meninggal"},
+{key:"pendatang",label:"Pendatang"},
+{key:"pindah",label:"Pindah"}
+];
+
+let editIndex=null;
+
+function getData(){
+return JSON.parse(localStorage.getItem("dataKependudukan"))||{kependudukan:{}};
+}
+
+function save(data){
+localStorage.setItem("dataKependudukan",JSON.stringify(data));
+}
+
+function formDesa(){
+
+const c=document.getElementById("main-content");
+
+c.innerHTML=`
+<h3>DESA ${desa}</h3>
+
+<form id="formDesaForm">
+
+<div class="form-item">
+<label>Bulan</label>
+<select name="bulan">${bulanList.map(b=>`<option>${b}</option>`).join('')}</select>
+</div>
+
+<div class="form-item">
+<label>Tahun</label>
+<select name="tahun">${tahunList.map(t=>`<option>${t}</option>`).join('')}</select>
+</div>
+
+${fields.map(f=>`
+<div class="form-item">
+<label>${f.label}</label>
+<div class="input-lpt">
+<input type="number" name="${f.key}_l" placeholder="L">
+<input type="number" name="${f.key}_p" placeholder="P">
+<input type="number" name="${f.key}_t" placeholder="Total" readonly>
+</div>
+</div>`).join('')}
+
+<button type="submit">Simpan Data</button>
+</form>
+
+<div class="filter-box">
+<label>Bulan</label>
+<select id="filterBulan">
+<option value="">Semua</option>
+${bulanList.map(b=>`<option>${b}</option>`).join('')}
+</select>
+
+<label>Tahun</label>
+<select id="filterTahun">
+<option value="">Semua</option>
+${tahunList.map(t=>`<option>${t}</option>`).join('')}
+</select>
+
+<button onclick="render()">Filter</button>
+</div>
+
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>No</th><th>Bulan</th><th>Tahun</th>
+${fields.map(f=>`<th colspan="3">${f.label}</th>`).join('')}
+<th colspan="3">Akhir</th><th>Aksi</th>
+</tr>
+<tr>
+<th></th><th></th><th></th>
+${fields.map(()=>`<th>L</th><th>P</th><th>T</th>`).join('')}
+<th>L</th><th>P</th><th>T</th><th></th>
+</tr>
+</thead>
+<tbody id="tb"></tbody>
+</table>
+</div>
+`;
+
+const form=document.getElementById("formDesaForm");
+
+fields.forEach(f=>{
+const l=form.querySelector(`[name="${f.key}_l"]`);
+const p=form.querySelector(`[name="${f.key}_p"]`);
+const t=form.querySelector(`[name="${f.key}_t"]`);
+function hitung(){ t.value=(+l.value||0)+(+p.value||0); }
+l.oninput=hitung; p.oninput=hitung;
+});
+
+form.onsubmit=function(e){
+e.preventDefault();
+
+let data=getData();
+if(!data.kependudukan[desa]) data.kependudukan[desa]=[];
+
+let obj={bulan:form.bulan.value,tahun:form.tahun.value};
+
+fields.forEach(f=>{
+obj[f.key]={
+l:+form[`${f.key}_l`].value||0,
+p:+form[`${f.key}_p`].value||0,
+t:+form[`${f.key}_t`].value||0
+};
+});
+
+if(editIndex!==null){
+data.kependudukan[desa][editIndex]=obj;
+editIndex=null;
+}else{
+data.kependudukan[desa].push(obj);
+}
+
+save(data);
+render();
+form.reset();
+};
+
+render();
+}
+
+function render(){
+
+const data=getData();
+const tb=document.getElementById("tb");
+tb.innerHTML="";
+
+const fB=document.getElementById("filterBulan").value;
+const fT=document.getElementById("filterTahun").value;
+
+(data.kependudukan[desa]||[])
+.filter(r=>(!fB||r.bulan===fB)&&(!fT||r.tahun===fT))
+.forEach((r,i)=>{
+
+let akhirL=(r.penduduk_awal.l+r.lahir.l+r.pendatang.l)-(r.meninggal.l+r.pindah.l);
+let akhirP=(r.penduduk_awal.p+r.lahir.p+r.pendatang.p)-(r.meninggal.p+r.pindah.p);
+
+tb.innerHTML+=`
+<tr>
+<td>${i+1}</td>
+<td>${r.bulan}</td>
+<td>${r.tahun}</td>
+${fields.map(f=>`<td>${r[f.key].l}</td><td>${r[f.key].p}</td><td>${r[f.key].t}</td>`).join('')}
+<td>${akhirL}</td>
+<td>${akhirP}</td>
+<td>${akhirL+akhirP}</td>
+<td>
+<button onclick="editRow(${i})">Edit</button>
+<button onclick="deleteRow(${i})">Hapus</button>
+</td>
+</tr>`;
+});
+}
+
+window.editRow=function(i){
+const data=getData();
+const r=data.kependudukan[desa][i];
+const form=document.getElementById("formDesaForm");
+
+form.bulan.value=r.bulan;
+form.tahun.value=r.tahun;
+
+fields.forEach(f=>{
+form[`${f.key}_l`].value=r[f.key].l;
+form[`${f.key}_p`].value=r[f.key].p;
+form[`${f.key}_t`].value=r[f.key].t;
+});
+
+editIndex=i;
+};
+
+window.deleteRow=function(i){
+let data=getData();
+data.kependudukan[desa].splice(i,1);
+save(data);
+render();
+};
+
+formDesa();
+</script>
+
+</body>
+</html>

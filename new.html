@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TANDAN DESA FULL APP</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+:root{--primary:#0a7c6b;}
+
+body{
+font-family:'Poppins',Arial;
+margin:0;
+background:#f4f7fb;
+padding:10px;
+}
+
+.menu{
+text-align:center;
+margin-bottom:10px;
+}
+
+.menu button{
+background:#0a7c6b;
+color:white;
+border:none;
+padding:10px;
+margin:3px;
+border-radius:8px;
+cursor:pointer;
+}
+
+#main-content{
+max-width:1200px;
+margin:auto;
+background:white;
+padding:15px;
+border-radius:12px;
+}
+
+input,select{
+padding:8px;
+border-radius:8px;
+border:1px solid #ccc;
+width:100%;
+}
+
+button{
+padding:8px;
+border:none;
+border-radius:8px;
+cursor:pointer;
+}
+
+.table-wrapper{overflow:auto;margin-top:10px;}
+
+table{
+width:100%;
+border-collapse:collapse;
+font-size:12px;
+}
+
+th,td{
+border:1px solid #ddd;
+padding:6px;
+text-align:center;
+}
+
+th{background:#0a7c6b;color:white;}
+</style>
+</head>
+
+<body>
+
+<div class="menu">
+<button onclick="showPage('akses-desa')">Akses Desa</button>
+<button onclick="showPage('akses-kec')">Akses Kecamatan</button>
+<button onclick="showPage('bantuan-desa')">Bantuan Desa</button>
+<button onclick="showPage('bantuan-kec')">Bantuan Kecamatan</button>
+</div>
+
+<div id="main-content"></div>
+
+<script>
+
+// ===== GLOBAL =====
+const desaList=["BOTOLINGGO","SUMBER CANTING","GAYAM","GAYAM LOR","KLEKEAN","PENANG","LANAS","LUMUTAN"];
+const bulanList=["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
+const tahunList=[2026,2027,2028,2029,2030];
+
+// ===== NAV =====
+function showPage(p){
+if(p==="akses-desa") aksesDesa();
+if(p==="akses-kec") aksesKecamatan();
+if(p==="bantuan-desa") bantuanDesa();
+if(p==="bantuan-kec") bantuanKecamatan();
+}
+
+// =========================
+// AKSES KESEHATAN DESA
+// =========================
+function aksesDesa(){
+
+let desa="BOTOLINGGO";
+
+const fields=[
+{key:"bpjs",label:"BPJS"},
+{key:"askes",label:"ASKES"},
+{key:"kis",label:"KIS"},
+{key:"pbi_jk",label:"PBI JK"},
+{key:"jampersal",label:"JAMPERSAL"},
+{key:"lainnya",label:"LAINNYA"},
+{key:"tidak",label:"TIDAK"}
+];
+
+let data=JSON.parse(localStorage.getItem("aksesKesehatan"))||{};
+if(!data[desa]) data[desa]=[];
+
+let editIndex=null,modeEdit=false;
+
+document.getElementById("main-content").innerHTML=`
+<h3>AKSES KESEHATAN DESA ${desa}</h3>
+
+<form id="f">
+
+<select name="bulan">${bulanList.map(b=>`<option>${b}</option>`)}</select>
+<select name="tahun">${tahunList.map(t=>`<option>${t}</option>`)}</select>
+
+${fields.map(f=>`<input type="number" name="${f.key}" placeholder="${f.label}">`).join('')}
+
+<button>SIMPAN</button>
+<button type="button" onclick="modeUbah()">UBAH</button>
+<button type="button" onclick="modeTetap()">TETAP</button>
+</form>
+
+<hr>
+
+<select id="fb"><option value="">SEMUA BULAN</option>${bulanList.map(b=>`<option>${b}</option>`)}</select>
+<select id="ft"><option value="">SEMUA TAHUN</option>${tahunList.map(t=>`<option>${t}</option>`)}</select>
+
+<button onclick="render()">FILTER</button>
+<button onclick="pdf()">PDF</button>
+
+<div class="table-wrapper">
+<table>
+<thead>
+<tr>
+<th>No</th><th>Bulan</th><th>Tahun</th>
+${fields.map(f=>`<th>${f.label}</th>`).join('')}
+<th>Total</th><th>Aksi</th>
+</tr>
+</thead>
+<tbody id="tb"></tbody>
+</table>
+</div>
+`;
+
+const form=document.getElementById("f");
+
+form.onsubmit=e=>{
+e.preventDefault();
+
+let obj={bulan:form.bulan.value,tahun:form.tahun.value};
+fields.forEach(f=>obj[f.key]=+form[f.key].value||0);
+
+let cek=data[desa].findIndex(d=>d.bulan===obj.bulan&&d.tahun==obj.tahun);
+
+if(modeEdit && editIndex!==null){
+data[desa][editIndex]=obj;
+modeEdit=false;editIndex=null;
+alert("Diubah");
+}else{
+if(cek!==-1) return alert("Sudah ada");
+data[desa].push(obj);
+}
+
+save();render();form.reset();
+};
+
+function save(){localStorage.setItem("aksesKesehatan",JSON.stringify(data));}
+
+window.modeUbah=()=>{if(editIndex===null)return alert("Pilih dulu");modeEdit=true;}
+window.modeTetap=()=>{
+let f=form;
+let i=bulanList.indexOf(f.bulan.value);
+if(i<=0)return;
+let prev=data[desa].find(d=>d.bulan===bulanList[i-1]&&d.tahun==f.tahun.value);
+if(!prev)return;
+let obj={bulan:f.bulan.value,tahun:f.tahun.value};
+fields.forEach(x=>obj[x.key]=prev[x.key]);
+data[desa].push(obj);
+save();render();
+};
+
+window.editRow=i=>{
+let r=data[desa][i];
+form.bulan.value=r.bulan;
+form.tahun.value=r.tahun;
+fields.forEach(f=>form[f.key].value=r[f.key]);
+editIndex=i;
+};
+
+window.del=i=>{
+if(!confirm("hapus?"))return;
+data[desa].splice(i,1);
+save();render();
+};
+
+window.render=()=>{
+let tb=document.getElementById("tb");
+let fb=document.getElementById("fb").value;
+let ft=document.getElementById("ft").value;
+
+tb.innerHTML="";
+
+data[desa]
+.filter(r=>(!fb||r.bulan===fb)&&(!ft||r.tahun==ft))
+.forEach((r,i)=>{
+let t=fields.reduce((s,f)=>s+(r[f.key]||0),0);
+
+tb.innerHTML+=`
+<tr>
+<td>${i+1}</td>
+<td>${r.bulan}</td>
+<td>${r.tahun}</td>
+${fields.map(f=>`<td>${r[f.key]}</td>`).join('')}
+<td>${t}</td>
+<td>
+<button onclick="editRow(${i})">Edit</button>
+<button onclick="del(${i})">Hapus</button>
+</td>
+</tr>`;
+});
+};
+
+window.pdf=()=>{
+const {jsPDF}=window.jspdf;
+let doc=new jsPDF({orientation:"landscape"});
+
+let body=data[desa].map((r,i)=>[
+i+1,r.bulan,r.tahun,
+...fields.map(f=>r[f.key]),
+fields.reduce((s,f)=>s+(r[f.key]||0),0)
+]);
+
+doc.autoTable({
+head:[["No","Bulan","Tahun",...fields.map(f=>f.label),"Total"]],
+body
+});
+
+doc.save("akses.pdf");
+};
+
+render();
+}
+
+// =========================
+// KECAMATAN AKSES
+// =========================
+function aksesKecamatan(){
+
+let data=JSON.parse(localStorage.getItem("aksesKesehatan")||"{}");
+
+let html=`<h3>AKSES KECAMATAN</h3><table><tr>
+<th>Desa</th><th>Bulan</th><th>Tahun</th><th>Total</th></tr>`;
+
+desaList.forEach(d=>{
+(data[d]||[]).forEach(r=>{
+let total=Object.values(r).reduce((a,b)=>isNaN(b)?a:a+b,0);
+html+=`<tr><td>${d}</td><td>${r.bulan}</td><td>${r.tahun}</td><td>${total}</td></tr>`;
+});
+});
+
+html+="</table>";
+document.getElementById("main-content").innerHTML=html;
+}
+
+// =========================
+// BANTUAN DESA
+// =========================
+function bantuanDesa(){
+alert("Struktur sama seperti akses desa (full fitur sudah bisa ditiru)");
+}
+
+// =========================
+// BANTUAN KECAMATAN + CHART
+// =========================
+function bantuanKecamatan(){
+
+let data=JSON.parse(localStorage.getItem("dataBantuan")||"{}");
+
+document.getElementById("main-content").innerHTML=`<h3>CHART BANTUAN</h3><canvas id="c"></canvas>`;
+
+let total={};
+desaList.forEach(d=>total[d]=0);
+
+desaList.forEach(d=>{
+(data[d]||[]).forEach(r=>{
+Object.values(r).forEach(v=>{
+if(!isNaN(v)) total[d]+=v;
+});
+});
+});
+
+new Chart(document.getElementById("c"),{
+type:'bar',
+data:{
+labels:desaList,
+datasets:[{label:"Total",data:desaList.map(d=>total[d])}]
+}
+});
+}
+
+// START
+showPage("akses-desa");
+
+</script>
+
+</body>
+</html>

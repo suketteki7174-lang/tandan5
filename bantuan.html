@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Data Bantuan</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+
+<style>
+:root{--primary:#0a7c6b;}
+
+body{
+font-family:'Poppins', Arial;
+background:#f4f7fb;
+margin:0;
+padding:10px;
+}
+
+/* CARD */
+#main-content{
+max-width:1200px;
+margin:auto;
+background:white;
+padding:15px;
+border-radius:12px;
+}
+
+/* TITLE */
+h3{
+text-align:center;
+color:var(--primary);
+font-size:18px;
+}
+
+/* FORM */
+.form-item{
+display:flex;
+flex-direction:column;
+margin-bottom:10px;
+}
+
+label{
+font-size:13px;
+margin-bottom:3px;
+}
+
+input,select{
+padding:10px;
+border:1px solid #ccc;
+border-radius:8px;
+font-size:14px;
+width:100%;
+}
+
+/* BUTTON */
+button{
+padding:10px;
+border:none;
+border-radius:8px;
+color:white;
+cursor:pointer;
+font-weight:600;
+margin-top:5px;
+width:100%;
+}
+
+.btn-simpan{background:#0a7c6b;}
+.btn-ubah{background:#fd7e14;}
+.btn-tetap{background:#198754;}
+.btn-filter{background:#0d6efd;}
+.btn-pdf{background:#0a7c6b;}
+
+.btn-edit{
+background:#ffc107;
+color:black;
+width:auto;
+padding:5px 8px;
+}
+
+.btn-hapus{
+background:#dc3545;
+width:auto;
+padding:5px 8px;
+}
+
+/* FILTER BOX (🔥 DISAMAKAN) */
+.filter-box{
+display:flex;
+flex-direction:column;
+gap:5px;
+margin-top:10px;
+}
+
+/* TABLE */
+.table-wrapper{
+overflow-x:auto;
+margin-top:15px;
+}
+
+table{
+width:100%;
+min-width:700px;
+border-collapse:collapse;
+font-size:12px;
+}
+
+th,td{
+border:1px solid #ddd;
+padding:6px;
+text-align:center;
+}
+
+th{
+background:var(--primary);
+color:white;
+position:sticky;
+top:0;
+}
+
+/* DESKTOP */
+@media(min-width:768px){
+
+body{padding:20px;}
+
+.form-item{
+flex-direction:row;
+align-items:center;
+}
+
+.form-item label{
+width:200px;
+}
+
+button{
+width:auto;
+}
+
+.filter-box{
+flex-direction:row;
+align-items:center;
+flex-wrap:wrap;
+}
+
+}
+</style>
+</head>
+
+<body>
+
+<div id="main-content"></div>
+
+<script>
+
+// ===== DESA =====
+const params = new URLSearchParams(window.location.search);
+let desa = params.get("wilayah");
+
+if(!desa){
+alert("Desa tidak dipilih!");
+window.location.href="awal.html";
+}
+
+// ===== DATA =====
+const bulanList=[
+"Januari","Februari","Maret","April","Mei","Juni",
+"Juli","Agustus","September","Oktober","November","Desember"
+];
+
+const tahunList=[2026,2027,2028,2029,2030];
+
+const fields=[
+{key:"pkh",label:"PKH"},
+{key:"pkh_plus",label:"PKH +"},
+{key:"blt_kesra",label:"BLT Kesra"},
+{key:"blt_dd",label:"BLT DD"},
+{key:"blt_cukai",label:"BLT Cukai"},
+{key:"bpnt",label:"BPNT"},
+{key:"bapang",label:"Bapang"},
+{key:"lansia",label:"Lansia"},
+{key:"lainnya",label:"Lainnya"}
+];
+
+// ===== STORAGE =====
+let data=JSON.parse(localStorage.getItem("dataBantuan"))||{};
+if(!data[desa]) data[desa]=[];
+
+let editIndex=null;
+let modeEdit=false;
+
+function save(){
+localStorage.setItem("dataBantuan",JSON.stringify(data));
+}
+
+// ===== FORM =====
+function formDesa(){
+
+const c=document.getElementById("main-content");
+
+c.innerHTML=`
+<h3>DATA BANTUAN DESA ${desa}</h3>
+
+<form id="formDesaForm">
+
+<div class="form-item">
+<label>Bulan</label>
+<select name="bulan" id="bulanSelect">
+${bulanList.map(b=>`<option>${b}</option>`).join('')}
+</select>
+</div>
+
+<div class="form-item">
+<label>Tahun</label>
+<select name="tahun">
+${tahunList.map(t=>`<option>${t}</option>`).join('')}
+</select>
+</div>
+
+${fields.map(f=>`
+<div class="form-item">
+<label>${f.label}</label>
+<input type="number" name="${f.key}">
+</div>`).join('')}
+
+<button type="submit" class="btn-simpan">SIMPAN</button>
+<button type="button" onclick="modeUbah()" class="btn-ubah">UBAH DATA</button>
+<button type="button" onclick="modeTetap()" class="btn-tetap">TETAP</button>
+
+</form>
+
+<hr>
+
+<div class="filter-box">
+<select id="filterBulan">
+<option value="">Semua Bulan</option>
+${bulanList.map(b=>`<option>${b}</option>`).join('')}
+</select>
+
+<select id="filterTahun">
+<option value="">Semua Tahun</option>
+${tahunList.map(t=>`<option>${t}</option>`).join('')}
+</select>
+
+<button onclick="render()" class="btn-filter">FILTER</button>
+<button onclick="exportPDF()" class="btn-pdf">EXPORT PDF</button>
+</div>
+
+<div class="table-wrapper">
+<table>
+<thead>
+<tr>
+<th>No</th>
+<th>Bulan</th>
+<th>Tahun</th>
+${fields.map(f=>`<th>${f.label}</th>`).join('')}
+<th>Total</th>
+<th>Aksi</th>
+</tr>
+</thead>
+<tbody id="tbDesa"></tbody>
+</table>
+</div>
+`;
+
+document.getElementById("bulanSelect").addEventListener("change",autoIsi);
+
+const form=document.getElementById("formDesaForm");
+
+// SIMPAN
+form.onsubmit=function(e){
+e.preventDefault();
+
+let obj={
+bulan:form.bulan.value,
+tahun:form.tahun.value
+};
+
+let cek=data[desa].findIndex(d=>d.bulan===obj.bulan && d.tahun==obj.tahun);
+
+fields.forEach(f=>{
+obj[f.key]=+form[f.key].value||0;
+});
+
+if(modeEdit && editIndex!==null){
+data[desa][editIndex]=obj;
+modeEdit=false;
+editIndex=null;
+alert("✅ Data diubah");
+}else{
+if(cek!==-1){
+alert("⚠️ Sudah ada!");
+return;
+}
+data[desa].push(obj);
+alert("✅ Disimpan");
+}
+
+save();
+render();
+form.reset();
+};
+
+render();
+}
+
+// ===== AUTO ISI =====
+function autoIsi(){
+const form=document.getElementById("formDesaForm");
+
+let bulan=form.bulan.value;
+let tahun=form.tahun.value;
+
+let index=bulanList.indexOf(bulan);
+if(index<=0) return;
+
+let prev=data[desa].find(d=>d.bulan===bulanList[index-1] && d.tahun==tahun);
+
+if(prev){
+fields.forEach(f=>{
+form[f.key].value=prev[f.key]||0;
+});
+}
+}
+
+// ===== TETAP =====
+function modeTetap(){
+
+const form=document.getElementById("formDesaForm");
+
+let bulan=form.bulan.value;
+let tahun=form.tahun.value;
+
+let index=bulanList.indexOf(bulan);
+
+if(index<=0) return alert("Tidak ada bulan sebelumnya");
+
+let prev=data[desa].find(d=>d.bulan===bulanList[index-1] && d.tahun==tahun);
+
+if(!prev) return alert("Data sebelumnya belum ada");
+
+let cek=data[desa].findIndex(d=>d.bulan===bulan && d.tahun==tahun);
+if(cek!==-1) return alert("Sudah ada!");
+
+let obj={bulan,tahun};
+
+fields.forEach(f=>obj[f.key]=prev[f.key]||0);
+
+data[desa].push(obj);
+
+save();
+render();
+
+alert("✅ Data disalin");
+}
+
+// ===== MODE UBAH =====
+function modeUbah(){
+if(editIndex===null){
+alert("Pilih data dulu!");
+return;
+}
+modeEdit=true;
+alert("Klik SIMPAN untuk update");
+}
+
+// ===== RENDER =====
+function render(){
+
+const tb=document.getElementById("tbDesa");
+if(!tb) return;
+
+const fB=document.getElementById("filterBulan").value;
+const fT=document.getElementById("filterTahun").value;
+
+tb.innerHTML="";
+
+data[desa]
+.filter(r=>(!fB||r.bulan===fB)&&(!fT||r.tahun==fT))
+.forEach((r,i)=>{
+
+let total=fields.reduce((s,f)=>s+(r[f.key]||0),0);
+
+tb.innerHTML+=`
+<tr>
+<td>${i+1}</td>
+<td>${r.bulan}</td>
+<td>${r.tahun}</td>
+${fields.map(f=>`<td>${r[f.key]}</td>`).join('')}
+<td>${total}</td>
+<td>
+<button onclick="editRow(${i})" class="btn-edit">Edit</button>
+<button onclick="deleteRow(${i})" class="btn-hapus">Hapus</button>
+</td>
+</tr>`;
+});
+}
+
+// ===== EDIT =====
+window.editRow=function(i){
+const r=data[desa][i];
+const form=document.getElementById("formDesaForm");
+
+form.bulan.value=r.bulan;
+form.tahun.value=r.tahun;
+
+fields.forEach(f=>{
+form[f.key].value=r[f.key];
+});
+
+editIndex=i;
+window.scrollTo({top:0});
+};
+
+// ===== DELETE =====
+window.deleteRow=function(i){
+if(!confirm("Hapus data?")) return;
+data[desa].splice(i,1);
+save();
+render();
+};
+
+// ===== PDF =====
+function exportPDF(){
+
+const { jsPDF } = window.jspdf;
+
+let doc=new jsPDF({orientation:"landscape"});
+
+const fB=document.getElementById("filterBulan").value;
+const fT=document.getElementById("filterTahun").value;
+
+let ket=fB&&fT?`BULAN ${fB} ${fT}`:
+fB?`BULAN ${fB}`:
+fT?`TAHUN ${fT}`:"SEMUA DATA";
+
+let body=data[desa]
+.filter(r=>(!fB||r.bulan===fB)&&(!fT||r.tahun==fT))
+.map((r,i)=>[
+i+1,
+r.bulan,
+r.tahun,
+...fields.map(f=>r[f.key]),
+fields.reduce((s,f)=>s+(r[f.key]||0),0)
+]);
+
+doc.text("DATA BANTUAN DESA "+desa,14,10);
+doc.text(ket,14,16);
+
+doc.autoTable({
+startY:20,
+head:[["No","Bulan","Tahun",...fields.map(f=>f.label),"TOTAL"]],
+body:body,
+headStyles:{fillColor:[10,124,107]}
+});
+
+doc.save("bantuan_"+desa+".pdf");
+}
+
+// INIT
+formDesa();
+
+</script>
+
+</body>
+</html>

@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Data Kependudukan Kecamatan</title>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+
+<style>
+:root{
+--primary:#0a7c6b;
+--bg:#f4f7f7;
+}
+
+body{
+font-family:'Poppins',Arial;
+margin:0;
+padding:10px;
+background:var(--bg);
+}
+
+h3{
+position:sticky;
+top:0;
+background:var(--bg);
+z-index:10;
+text-align:center;
+color:var(--primary);
+font-size:18px;
+margin-bottom:10px;
+padding:10px 0;
+}
+
+.filter-box{
+background:white;
+padding:12px;
+border-radius:14px;
+margin-bottom:12px;
+display:flex;
+flex-direction:column;
+gap:10px;
+box-shadow:0 4px 10px rgba(0,0,0,0.05);
+}
+
+select{
+padding:12px;
+border-radius:12px;
+border:1px solid #ccc;
+font-size:14px;
+}
+
+button{
+padding:12px;
+border-radius:12px;
+border:none;
+font-weight:bold;
+font-size:14px;
+cursor:pointer;
+}
+
+.btn-filter{background:#0a7c6b;color:white;}
+.btn-pdf{background:#1976d2;color:white;}
+
+.table-wrapper{
+overflow-x:auto;
+background:white;
+border-radius:14px;
+box-shadow:0 4px 12px rgba(0,0,0,0.05);
+}
+
+table{
+width:100%;
+min-width:900px;
+border-collapse:collapse;
+font-size:12px;
+}
+
+th,td{
+border:1px solid #eee;
+padding:6px;
+text-align:center;
+}
+
+th{
+background:var(--primary);
+color:white;
+}
+
+tfoot td{
+background:#e0f2f1;
+font-weight:bold;
+}
+
+canvas{
+margin-top:15px;
+background:white;
+padding:10px;
+border-radius:14px;
+}
+
+@media(min-width:768px){
+body{padding:20px;}
+.filter-box{
+flex-direction:row;
+flex-wrap:wrap;
+align-items:center;
+}
+select{min-width:150px;}
+button{width:auto;}
+h3{font-size:22px;}
+table{font-size:13px;}
+}
+</style>
+</head>
+
+<body>
+
+<div id="main-content"></div>
+
+<script>
+
+// ===== DATA =====
+const desaList=[
+"BOTOLINGGO","SUMBER CANTING","GAYAM","GAYAM LOR",
+"KLEKEAN","PENANG","LANAS","LUMUTAN"
+];
+
+const bulanList=[
+"Januari","Februari","Maret","April","Mei","Juni",
+"Juli","Agustus","September","Oktober","November","Desember"
+];
+
+const tahunList=[2026,2027,2028,2029,2030];
+
+const fields=[
+{key:"penduduk_awal",label:"Penduduk Awal"},
+{key:"lahir",label:"Lahir"},
+{key:"meninggal",label:"Meninggal"},
+{key:"pendatang",label:"Pendatang"},
+{key:"pindah",label:"Pindah"}
+];
+
+let chart;
+
+// ===== INIT =====
+function init(){
+
+document.getElementById("main-content").innerHTML=`
+<h3>DATA KEPENDUDUKAN KECAMATAN</h3>
+
+<div class="filter-box">
+<select id="filterBulan">
+<option value="">SEMUA BULAN</option>
+${bulanList.map(b=>`<option>${b}</option>`).join('')}
+</select>
+
+<select id="filterTahun">
+<option value="">SEMUA TAHUN</option>
+${tahunList.map(t=>`<option>${t}</option>`).join('')}
+</select>
+
+<button class="btn-filter" onclick="render()">🔍 Filter</button>
+<button class="btn-pdf" onclick="exportPDF()">📄 Export PDF</button>
+</div>
+
+<div class="table-wrapper">
+<table id="tableData">
+<thead>
+<tr>
+<th>No</th><th>Desa</th><th>Bulan</th><th>Tahun</th>
+${fields.map(f=>`<th colspan="3">${f.label}</th>`).join('')}
+<th colspan="3">Akhir</th>
+</tr>
+<tr>
+<th></th><th></th><th></th><th></th>
+${fields.map(()=>`<th>L</th><th>P</th><th>T</th>`).join('')}
+<th>L</th><th>P</th><th>T</th>
+</tr>
+</thead>
+<tbody id="tb"></tbody>
+<tfoot id="tf"></tfoot>
+</table>
+</div>
+
+<canvas id="chart"></canvas>
+`;
+
+render();
+}
+
+// ===== RENDER =====
+function render(){
+
+let data = JSON.parse(localStorage.getItem("dataKependudukan"))||{kependudukan:{}};
+
+const tb=document.getElementById("tb");
+const tf=document.getElementById("tf");
+
+const fB=document.getElementById("filterBulan").value;
+const fT=document.getElementById("filterTahun").value;
+
+tb.innerHTML="";
+tf.innerHTML="";
+
+let grafik={};
+desaList.forEach(d=>grafik[d]=0);
+
+let totalField={};
+fields.forEach(f=>totalField[f.key]={l:0,p:0,t:0});
+
+let totalAkhir={l:0,p:0,t:0};
+let no=0;
+
+desaList.forEach(desa=>{
+
+(data.kependudukan?.[desa]||[])
+.filter(r=>(!fB||r.bulan===fB)&&(!fT||r.tahun==fT))
+.forEach(r=>{
+
+no++;
+
+let akhirL=(r.penduduk_awal.l+r.lahir.l+r.pendatang.l)-(r.meninggal.l+r.pindah.l);
+let akhirP=(r.penduduk_awal.p+r.lahir.p+r.pendatang.p)-(r.meninggal.p+r.pindah.p);
+let akhirT=akhirL+akhirP;
+
+fields.forEach(f=>{
+let l=r[f.key].l||0;
+let p=r[f.key].p||0;
+
+totalField[f.key].l+=l;
+totalField[f.key].p+=p;
+totalField[f.key].t+=l+p;
+});
+
+totalAkhir.l+=akhirL;
+totalAkhir.p+=akhirP;
+totalAkhir.t+=akhirT;
+
+grafik[desa]+=akhirT;
+
+tb.innerHTML+=`
+<tr>
+<td>${no}</td>
+<td>${desa}</td>
+<td>${r.bulan}</td>
+<td>${r.tahun}</td>
+${fields.map(f=>`
+<td>${r[f.key].l}</td>
+<td>${r[f.key].p}</td>
+<td>${r[f.key].t}</td>
+`).join('')}
+<td>${akhirL}</td>
+<td>${akhirP}</td>
+<td>${akhirT}</td>
+</tr>`;
+});
+
+});
+
+if(no===0){
+tb.innerHTML=`<tr><td colspan="100%">DATA BELUM ADA</td></tr>`;
+}
+
+tf.innerHTML=`
+<tr>
+<td colspan="4">TOTAL</td>
+${fields.map(f=>`
+<td>${totalField[f.key].l}</td>
+<td>${totalField[f.key].p}</td>
+<td>${totalField[f.key].t}</td>
+`).join('')}
+<td>${totalAkhir.l}</td>
+<td>${totalAkhir.p}</td>
+<td>${totalAkhir.t}</td>
+</tr>
+`;
+
+if(chart) chart.destroy();
+
+chart=new Chart(document.getElementById("chart"),{
+type:'bar',
+data:{
+labels:desaList,
+datasets:[{
+label:"Total Penduduk",
+data:desaList.map(d=>grafik[d])
+}]
+}
+});
+}
+
+// ===== PDF =====
+function exportPDF(){
+
+const { jsPDF } = window.jspdf;
+
+let doc=new jsPDF({orientation:"landscape"});
+
+const fB=document.getElementById("filterBulan").value;
+const fT=document.getElementById("filterTahun").value;
+
+let ket=fB&&fT?`BULAN ${fB} ${fT}`:
+fB?`BULAN ${fB}`:
+fT?`TAHUN ${fT}`:"SEMUA DATA";
+
+doc.text("LAPORAN KEPENDUDUKAN KECAMATAN",148,10,{align:'center'});
+doc.text(ket,148,16,{align:'center'});
+
+doc.autoTable({
+html:'#tableData',
+startY:20,
+styles:{fontSize:7}
+});
+
+doc.save("kependudukan_kecamatan.pdf");
+}
+
+// ===== REALTIME =====
+window.addEventListener("storage", render);
+window.addEventListener("focus", render);
+
+// START
+init();
+
+</script>
+
+</body>
+</html>

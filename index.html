@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TANDAN DESA</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
+
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+
+body{
+font-family:'Poppins',sans-serif;
+background:#eef3f3;
+}
+
+/* ===== SPLASH ===== */
+.splash{
+position:fixed;
+top:0;left:0;
+width:100%;height:100%;
+background:linear-gradient(135deg,#0a7c6b,#0fb9a8);
+display:flex;
+flex-direction:column;
+align-items:center;
+justify-content:center;
+z-index:9999;
+color:white;
+}
+
+.splash img{width:120px;margin-bottom:15px;}
+
+.loading{display:flex;gap:6px;}
+
+.loading span{
+width:8px;height:8px;
+background:white;border-radius:50%;
+animation:bounce 1s infinite alternate;
+}
+
+.loading span:nth-child(2){animation-delay:0.2s;}
+.loading span:nth-child(3){animation-delay:0.4s;}
+
+@keyframes bounce{
+from{transform:translateY(0);}
+to{transform:translateY(-10px);}
+}
+
+/* ===== APPBAR ===== */
+.appbar{
+position:fixed;
+top:0;
+width:100%;
+background:linear-gradient(135deg,#0a7c6b,#0fb9a8);
+color:white;
+padding:14px 10px;
+text-align:center;
+z-index:10;
+}
+
+.appbar img{width:50px;margin-bottom:5px;}
+
+.title1{font-size:16px;font-weight:700;}
+.title2{font-size:12px;}
+.title3{font-size:11px;opacity:0.85;}
+
+/* ===== CONTENT ===== */
+.content{
+padding:140px 16px 90px;
+}
+
+/* ===== STYLE TOMBOL GLOBAL (SEMUA SAMA) ===== */
+.card, .item{
+background:#d8efec;
+padding:20px;
+border-radius:20px;
+margin-bottom:16px;
+display:flex;
+align-items:center;
+gap:16px;
+box-shadow:0 6px 20px rgba(0,0,0,0.08);
+cursor:pointer;
+transition:0.2s;
+}
+
+.card:hover, .item:hover{
+background:#c6e7e3;
+transform:scale(1.02);
+}
+
+.card:active, .item:active{
+transform:scale(0.97);
+}
+
+/* ICON */
+.card-icon{
+width:50px;height:50px;
+border-radius:50%;
+display:flex;
+align-items:center;
+justify-content:center;
+font-size:22px;
+background:#0a7c6b;
+color:white;
+}
+
+/* TEXT */
+.card-text{
+font-size:16px;
+font-weight:600;
+}
+
+/* LOGO */
+.logo-bawah{text-align:center;margin-top:30px;}
+.logo-bawah img{width:140px;}
+
+/* NAVBAR */
+.navbar{
+position:fixed;
+bottom:0;
+width:100%;
+background:white;
+display:flex;
+justify-content:space-around;
+padding:10px 0;
+box-shadow:0 -3px 12px rgba(0,0,0,0.15);
+}
+
+.nav-item{
+text-align:center;
+font-size:11px;
+color:#777;
+}
+
+.nav-item span{
+display:block;
+font-size:22px;
+}
+
+.nav-item.active{
+color:#0a7c6b;
+font-weight:600;
+}
+
+/* ===== BERKAH ===== */
+#berkahPage{
+display:none;
+position:fixed;
+top:80px;
+left:0;
+width:100%;
+height:calc(100% - 80px);
+background:#eef3f3;
+z-index:5;
+overflow:auto;
+}
+
+.header{
+padding:20px;
+background:linear-gradient(135deg,#0a7c6b,#0fb9a8);
+color:white;
+text-align:center;
+border-radius:0 0 30px 30px;
+}
+
+.title{
+padding:20px;
+text-align:center;
+font-size:18px;
+color:#0a7c6b;
+}
+
+.menu{padding:20px;}
+
+/* RUNNING */
+.berkah-container{
+position:fixed;
+bottom:60px;
+width:100%;
+height:60px;
+background:#0a7c6b;
+overflow:hidden;
+}
+
+.berkah-track{
+display:flex;
+width:200%;
+animation:scroll 15s linear infinite;
+}
+
+.berkah-item{
+display:flex;
+align-items:center;
+color:white;
+padding:0 30px;
+}
+
+.berkah-item img{
+height:30px;
+margin:0 10px;
+}
+
+@keyframes scroll{
+from{transform:translateX(0);}
+to{transform:translateX(-50%);}
+}
+</style>
+</head>
+
+<body>
+
+<!-- SPLASH -->
+<div class="splash" id="splash">
+<img src="tandan.png">
+<h2>TANDAN DESA</h2>
+<div class="loading">
+<span></span><span></span><span></span>
+</div>
+</div>
+
+<!-- APP -->
+<div id="app" style="display:none;">
+
+<div class="appbar">
+<img src="tandan.png">
+<div class="title1">TANDAN DESA</div>
+<div class="title2">DATA DAN INFORMASI ADMINISTRASI DESA</div>
+<div class="title3">KEC. BOTOLINGGO KAB.BONDOWOSO</div>
+</div>
+
+<div class="content">
+
+<div class="card" onclick="go('kecamatan.html')">
+<div class="card-icon">📊</div>
+<div class="card-text">Data Kecamatan</div>
+</div>
+
+<div class="card" onclick="go('awal.html')">
+<div class="card-icon">🏡</div>
+<div class="card-text">Data Desa</div>
+</div>
+
+<div class="logo-bawah">
+<img src="tandan.png">
+</div>
+
+</div>
+
+<div class="navbar">
+<div class="nav-item active"><span>🏠</span>Home</div>
+<div class="nav-item" onclick="go('awal.html')"><span>🏡</span>Desa</div>
+<div class="nav-item" onclick="go('kecamatan.html')"><span>📊</span>Kecamatan</div>
+</div>
+
+</div>
+
+<!-- BERKAH -->
+<div id="berkahPage">
+
+<div class="header">
+<p id="tanggal"></p>
+</div>
+
+<div class="title">Silahkan Pilih Menu</div>
+
+<div class="menu">
+
+<div class="item" onclick="go('kecamatan.html')">
+<div class="card-icon">📊</div>
+<div class="card-text">Data Kecamatan</div>
+</div>
+
+<div class="item" onclick="go('awal.html')">
+<div class="card-icon">🏡</div>
+<div class="card-text">Data Desa</div>
+</div>
+
+</div>
+
+<div class="berkah-container">
+<div class="berkah-track">
+<div class="berkah-item"><img src="berkah.png">BONDOWOSO BERKAH</div>
+<div class="berkah-item"><img src="berkah.png">BONDOWOSO BERKAH</div>
+<div class="berkah-item"><img src="berkah.png">BONDOWOSO BERKAH</div>
+</div>
+</div>
+
+<div class="navbar">
+<div onclick="tutupBerkah()">🏠 Home</div>
+<div onclick="go('awal.html')">🏡 Desa</div>
+<div onclick="go('kecamatan.html')">📊 Kecamatan</div>
+</div>
+
+</div>
+
+<script>
+function go(link){
+window.location.href = link;
+}
+
+document.addEventListener("DOMContentLoaded",()=>{
+let tgl = new Date().toLocaleDateString("id-ID",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
+document.getElementById("tanggal").innerText = tgl;
+});
+
+function bukaBerkah(){
+document.getElementById("berkahPage").style.display="block";
+}
+
+function tutupBerkah(){
+document.getElementById("berkahPage").style.display="none";
+}
+
+setTimeout(()=>{
+document.getElementById("splash").style.display="none";
+document.getElementById("app").style.display="block";
+bukaBerkah();
+},2000);
+</script>
+
+</body>
+</html>
